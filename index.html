@@ -145,11 +145,11 @@
 
     <!-- ── CATEGORY TABS ──────────────────────────────────── -->
     <div class="tabs-wrap" id="tabs">
-      <button class="tab-btn active" data-cat="grocery">Grocery</button>
-      <button class="tab-btn"        data-cat="pharmacy">Pharmacy</button>
-      <button class="tab-btn"        data-cat="meat">Meat &amp; Fresh</button>
-      <button class="tab-btn"        data-cat="sweets">Sweets &amp; Bakery</button>
-      <button class="tab-btn"        data-cat="b2b">B2B Retail</button>
+      <button class="tab-btn active" data-cat="grocery"   data-direction="alternate" data-duration="300" data-stagger="14">Grocery</button>
+      <button class="tab-btn"        data-cat="pharmacy"  data-direction="alternate" data-duration="300" data-stagger="14">Pharmacy</button>
+      <button class="tab-btn"        data-cat="meat"      data-direction="alternate" data-duration="300" data-stagger="16">Meat &amp; Fresh</button>
+      <button class="tab-btn"        data-cat="sweets"    data-direction="alternate" data-duration="300" data-stagger="18">Sweets &amp; Bakery</button>
+      <button class="tab-btn"        data-cat="b2b"       data-direction="alternate" data-duration="300" data-stagger="14">B2B Retail</button>
     </div>
 
   </div><!-- /hero-section -->
@@ -979,7 +979,7 @@
 
   <div class="circle-wrap">
     <div class="trust-circle fade-up" id="trustCircle">
-      
+      <canvas id="sphere-particles"></canvas>
       <p>Trusted by Retail Businesses Growing their Digital Commerce</p>
       <img src="Images/icon rodeo 2.png" alt="Rodeo Logo"/>
     </div>
@@ -1271,6 +1271,56 @@ function slideScreen(el, newSrc) {
   }, 400);
 }
 
+/* ── SWIPE LETTERS on tab buttons ── */
+function initSwipeTab(btn) {
+  const label = btn.textContent.trim();
+  const direction = btn.dataset.direction || 'alternate';
+  const duration = parseInt(btn.dataset.duration) || 300;
+  const stagger = parseInt(btn.dataset.stagger) || 15;
+
+  const chars = Array.from(label).map(c => c === ' ' ? '\u00A0' : c);
+
+  const inner = document.createElement('div');
+  inner.className = 'swipe-btn-inner';
+
+  chars.forEach((ch, i) => {
+    let dir = direction;
+    if (direction === 'alternate') dir = i % 2 === 0 ? 'top' : 'bottom';
+    const initY = dir === 'top' ? '0%' : '-50%';
+    const hoverY = dir === 'top' ? '-50%' : '0%';
+
+    const charEl = document.createElement('span');
+    charEl.className = 'swipe-btn-char';
+
+    const track = document.createElement('span');
+    track.className = 'swipe-btn-track';
+    track.style.transitionDuration = `${duration}ms`;
+    track.style.transitionDelay = `${i * stagger}ms`;
+    track.style.transform = `translateY(${initY})`;
+    track.dataset.initY = initY;
+    track.dataset.hoverY = hoverY;
+
+    const c1 = document.createElement('span'); c1.textContent = ch;
+    const c2 = document.createElement('span'); c2.textContent = ch;
+    track.appendChild(c1); track.appendChild(c2);
+    charEl.appendChild(track);
+    inner.appendChild(charEl);
+  });
+
+  btn.innerHTML = '';
+  btn.appendChild(inner);
+
+  const tracks = btn.querySelectorAll('.swipe-btn-track');
+  btn.addEventListener('mouseenter', () => {
+    tracks.forEach(t => { t.style.transform = `translateY(${t.dataset.hoverY})`; });
+  });
+  btn.addEventListener('mouseleave', () => {
+    tracks.forEach(t => { t.style.transform = `translateY(${t.dataset.initY})`; });
+  });
+}
+
+document.querySelectorAll('.tab-btn').forEach(initSwipeTab);
+
 switchCat('grocery');
 
 document.getElementById('tabs').addEventListener('click', e => {
@@ -1312,6 +1362,108 @@ navLinks.forEach((link, i) => {
 positionNavBar();
 slideNavBar(navPill.querySelector('a.active'), linkToDot[2]);
 window.addEventListener('resize', positionNavBar);
+
+/* PARTICLE CANVAS */
+
+const canvas = document.getElementById("sphere-particles");
+const ctx = canvas.getContext("2d");
+const circle = document.querySelector(".trust-circle");
+
+let particles = [];
+let mouse = {
+    x: null,
+    y: null,
+    active: false
+};
+
+function resizeCanvas() {
+    canvas.width = circle.offsetWidth;
+    canvas.height = circle.offsetHeight;
+}
+resizeCanvas();
+window.addEventListener("resize", resizeCanvas);
+
+circle.addEventListener("mousemove", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = e.clientX - rect.left;
+    mouse.y = e.clientY - rect.top;
+    mouse.active = true;
+});
+
+circle.addEventListener("mouseleave", () => {
+    mouse.active = false;
+});
+
+class Particle {
+    constructor() {
+        this.x = Math.random() * canvas.width;
+        this.y = Math.random() * canvas.height;
+
+        this.size = Math.random() * 2.5 + 1;
+        this.speedX = (Math.random() - 0.5) * 0.4;
+        this.speedY = (Math.random() - 0.5) * 0.4;
+
+        this.opacity = Math.random() * 0.8 + 0.2;
+    }
+
+    update() {
+    if (mouse.active) {
+        let dx = mouse.x - this.x;
+        let dy = mouse.y - this.y;
+        let distance = Math.sqrt(dx * dx + dy * dy);
+
+        if (distance < 120) {
+            let angle = Math.atan2(dy, dx);
+
+            this.x += Math.cos(angle + Math.PI / 2) * 1.2;
+            this.y += Math.sin(angle + Math.PI / 2) * 1.2;
+        }
+    } else {
+        this.x += this.speedX;
+        this.y += this.speedY;
+
+        if (this.x <= 0 || this.x >= canvas.width) this.speedX *= -1;
+        if (this.y <= 0 || this.y >= canvas.height) this.speedY *= -1;
+    }
+    }
+
+    draw() {
+        ctx.beginPath();
+        ctx.fillStyle = `rgba(255,255,255,${this.opacity})`;
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        ctx.fill();
+
+        /* soft glow */
+        ctx.beginPath();
+        ctx.fillStyle = `rgba(255,255,255,${this.opacity * 0.15})`;
+        ctx.arc(this.x, this.y, this.size * 3, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
+function initParticles() {
+    particles = [];
+    for (let i = 0; i < 70; i++) {
+        particles.push(new Particle());
+    }
+}
+
+function animate() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    particles.forEach((particle) => {
+        particle.update();
+        particle.draw();
+    });
+
+    requestAnimationFrame(animate);
+}
+
+initParticles();
+animate();
+
+</script>
+
 
 </script>
 
